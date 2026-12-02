@@ -25,3 +25,11 @@ esp_err_t ds1307_write(const ds1307_time_t *in);
 
 /* Returns a 3-letter English abbreviation (uppercase) for the given day_of_week. */
 const char *ds1307_day_abbrev(uint8_t day_of_week);
+
+/* Convert calendar fields to Unix timestamp (seconds since 1970-01-01 00:00:00 UTC).
+ * day_of_week is ignored. Returns 0 if the input is clearly out of range. */
+uint32_t ds1307_to_unix(const ds1307_time_t *in);
+
+/* Convert a Unix timestamp back to calendar fields.
+ * day_of_week is written (1=Sun..7=Sat). */
+void ds1307_from_unix(uint32_t ts, ds1307_time_t *out);

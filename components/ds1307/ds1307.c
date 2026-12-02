@@ -1,5 +1,7 @@
 #include "ds1307.h"
 
+#include <stdbool.h>
+
 #include "esp_check.h"
 
 static const char *TAG = "ds1307";
@@ -90,4 +92,68 @@ const char *ds1307_day_abbrev(uint8_t day_of_week)
     };
     if (day_of_week < 1 || day_of_week > 7) return names[0];
     return names[day_of_week];
+}
+
+static inline bool is_leap(uint16_t y)
+{
+    return ((y % 4 == 0) && (y % 100 != 0)) || (y % 400 == 0);
+}
+
+static const uint8_t days_in_month_tab[12] = {31,28,31,30,31,30,31,31,30,31,30,31};
+
+static uint8_t days_in_month(uint16_t y, uint8_t m)
+{
+    if (m < 1 || m > 12) return 0;
+    if (m == 2 && is_leap(y)) return 29;
+    return days_in_month_tab[m - 1];
+}
+
+uint32_t ds1307_to_unix(const ds1307_time_t *in)
+{
+    if (in == NULL || in->year < 1970 || in->month < 1 || in->month > 12 ||
+        in->date < 1 || in->date > 31 || in->hour > 23 ||
+        in->minute > 59 || in->second > 59) {
+        return 0;
+    }
+    uint32_t days = 0;
+    for (uint16_t y = 1970; y < in->year; y++) {
+        days += is_leap(y) ? 366 : 365;
+    }
+    for (uint8_t m = 1; m < in->month; m++) {
+        days += days_in_month(in->year, m);
+    }
+    days += (uint32_t)(in->date - 1);
+    return days * 86400u + (uint32_t)in->hour * 3600u +
+           (uint32_t)in->minute * 60u + in->second;
+}
+
+void ds1307_from_unix(uint32_t ts, ds1307_time_t *out)
+{
+    uint32_t days = ts / 86400u;
+    uint32_t tod  = ts % 86400u;
+    out->hour   = (uint8_t)(tod / 3600u);
+    out->minute = (uint8_t)((tod % 3600u) / 60u);
+    out->second = (uint8_t)(tod % 60u);
+
+    /* 1970-01-01 was a Thursday. day_of_week convention: 1=Sun..7=Sat → Thu=5. */
+    out->day_of_week = (uint8_t)(((days + 4) % 7) + 1);
+
+    uint16_t y = 1970;
+    while (1) {
+        uint32_t dy = is_leap(y) ? 366 : 365;
+        if (days < dy) break;
+        days -= dy;
+        y++;
+    }
+    out->year = y;
+
+    uint8_t m = 1;
+    while (m <= 12) {
+        uint32_t dm = days_in_month(y, m);
+        if (days < dm) break;
+        days -= dm;
+        m++;
+    }
+    out->month = m;
+    out->date  = (uint8_t)(days + 1);
 }

@@ -158,11 +158,21 @@ esp_err_t bme280_read(bme280_data_t *out)
     int32_t adc_H = ((int32_t)d[6] << 8)  |  (int32_t)d[7];
 
     int32_t  T = compensate_T(adc_T);   /* must run first; sets s_t_fine */
-    uint32_t P = compensate_P(adc_P);
-    uint32_t H = compensate_H(adc_H);
+    uint32_t P = compensate_P(adc_P);   /* Pa Q24.8 */
+    uint32_t H = compensate_H(adc_H);   /* %RH Q22.10 */
 
-    out->temperature_c = (float)T / 100.0f;
-    out->pressure_hpa  = (float)P / 25600.0f; /* Pa Q24.8 → hPa */
-    out->humidity_pct  = (float)H / 1024.0f;
+    if (T >  32767) T =  32767;
+    if (T < -32768) T = -32768;
+    out->temp_x100 = (int16_t)T;
+
+    /* Humidity Q22.10 %RH → 1/100 %: multiply by 100, divide by 1024 with rounding. */
+    uint32_t h_x100 = (uint32_t)(((uint64_t)H * 100u + 512u) >> 10);
+    if (h_x100 > 10000u) h_x100 = 10000u;
+    out->hum_x100 = (uint16_t)h_x100;
+
+    /* Pressure Pa Q24.8 → 1/10 hPa: 1/10 hPa = Pa/1000. */
+    uint64_t p_x10 = ((uint64_t)P + 128000u) / 256000u;
+    if (p_x10 > 65535u) p_x10 = 65535u;
+    out->press_x10 = (uint16_t)p_x10;
     return ESP_OK;
 }
