@@ -1,0 +1,21 @@
+# STM32CubeIDE build output
+Debug/
+Release/
+
+# Eclipse workspace metadata
+.metadata/
+RemoteSystemsTempFiles/
+
+# IAR EWARM build output
+EWARM/Debug/
+EWARM/Release/
+EWARM/settings/
+
+# macOS
+.DS_Store
+
+# Editor swap/backup
+*.swp
+*.swo
+*~
+*.bak
